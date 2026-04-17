@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Add Card</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        /* --- Base Reset & Typography --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: #fff;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* --- Background Animation --- */
+        .bg-shapes {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+        .shape {
+            position: absolute;
+            border-radius: 50%;
+            background: linear-gradient(45deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01));
+            animation: float 25s infinite linear;
+        }
+        .shape:nth-child(1) { width: 300px; height: 300px; top: -50px; left: -50px; }
+        .shape:nth-child(2) { width: 200px; height: 200px; bottom: -50px; right: -50px; animation-delay: -5s; }
+        @keyframes float { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* --- Dashboard Container --- */
+        .dashboard-container {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.3);
+            animation: fadeIn 1s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Header Section --- */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            gap: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 20px;
+        }
+
+        .header h2 {
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-actions a {
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .btn-back {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .btn-back:hover { background: rgba(255, 255, 255, 0.2); }
+
+        /* --- Form Styling --- */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: #fff;
+            font-family: 'Poppins', sans-serif;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #00d2ff;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;utf8,<svg fill='white' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/></svg>");
+            background-repeat: no-repeat;
+            background-position-x: 98%;
+            background-position-y: 50%;
+        }
+
+        /* Custom File Input Styling */
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+        
+        input[type="file"] {
+            cursor: pointer;
+            padding: 10px;
+        }
+        
+        /* Webkit specific styling for file button */
+        input[type="file"]::file-selector-button {
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: 'Poppins', sans-serif;
+            margin-right: 15px;
+            transition: all 0.3s;
+        }
+        
+        input[type="file"]::file-selector-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+        }
+
+        /* --- Button Styling --- */
+        .btn-submit {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            background: linear-gradient(135deg, #00d2ff, #3a7bd5);
+            color: white;
+            box-shadow: 0 5px 15px rgba(0, 210, 255, 0.3);
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-2px); 
+            box-shadow: 0 8px 20px rgba(0, 210, 255, 0.4);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-shapes">
+        <div class="shape"></div>
+        <div class="shape"></div>
+    </div>
+
+    <div class="dashboard-container">
+        <div class="header">
+            <h2><i class="fas fa-plus-circle"></i> Add New Card</h2>
+            <div class="header-actions">
+                <a href="/admin" class="btn-back"><i class="fas fa-arrow-left"></i> Back to Admin</a>
+            </div>
+        </div>
+
+        <!-- IMPORTANT: enctype="multipart/form-data" is required for file uploads -->
+        <form method="post" enctype="multipart/form-data">
+            
+            <div class="form-group">
+                <label><i class="fas fa-user"></i> User</label>
+                <select name="user_id" required>
+                    {% for user in users %}
+                    <option value="{{ user['id'] }}">{{ user['username'] }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label><i class="fas fa-id-card"></i> Card Type</label>
+                <select name="card_type" required>
+                    <option value="debit">Debit Card</option>
+                    <option value="credit">Credit Card</option>
+                    <option value="driving_license">Driving License</option>
+                    <option value="pan_card">PAN Card</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label><i class="fas fa-user-tag"></i> Holder Name</label>
+                <input type="text" name="holder_name" placeholder="Enter name on card" required>
+            </div>
+
+            <div class="form-group">
+                <label><i class="fas fa-credit-card"></i> Card Number</label>
+                <input type="text" name="card_number" placeholder="Enter card/document number" required>
+            </div>
+
+            <!-- New Image Upload Field -->
+            <div class="form-group">
+                <label><i class="fas fa-image"></i> Card Image</label>
+                <input type="file" name="card_image" accept="image/*" required>
+            </div>
+
+            <div style="display: flex; gap: 15px;">
+                <div class="form-group" style="flex: 1;">
+                    <label>Issue Date</label>
+                    <input type="date" name="issue_date" required>
+                </div>
+                
+                <div class="form-group" style="flex: 1;">
+                    <label>Expiry Date</label>
+                    <input type="date" name="expiry_date" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-submit"><i class="fas fa-check"></i> Add Card</button>
+        </form>
+    </div>
+
+</body>
+</html>

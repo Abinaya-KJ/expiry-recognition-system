@@ -1,0 +1,196 @@
+from flask import Flask, render_template, request, redirect, session, flash
+import sqlite3
+from datetime import datetime
+import smtplib
+import random
+
+# ML IMPORTS
+from sklearn.ensemble import RandomForestClassifier
+import numpy as np
+
+app = Flask(__name__)
+app.secret_key = "secret123"
+DB = "database.db"
+
+# ---------- DUMMY RANDOM FOREST MODEL ----------
+# Training dummy model (0 = valid, 1 = expired)
+X = np.array([
+    [0], [1], [0], [1], [0], [1]
+])  # feature: expired flag
+y = np.array([0, 1, 0, 1, 0, 1])
+
+model = RandomForestClassifier()
+model.fit(X, y)
+
+# ---------- DATABASE ----------
+def get_db():
+    conn = sqlite3.connect(DB)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def init_db():
+    conn = get_db()
+    cur = conn.cursor()
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS users(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE,
+        password TEXT,
+        role TEXT
+    )
+    """)
+
+    cur.execute("""
+    CREATE TABLE IF NOT EXISTS documents(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        doc_type TEXT,
+        holder_name TEXT,
+        card_number TEXT,
+        issue_date TEXT,
+        expiry_date TEXT,
+        cvv TEXT,
+        extra_details TEXT
+    )
+    """)
+
+    conn.commit()
+    conn.close()
+
+init_db()
+
+# ---------- EMAIL FUNCTION ----------
+def send_alert_email(prediction_label):
+    EMAIL_ADDRESS = 'your_email@gmail.com'
+    EMAIL_PASSWORD = 'your_app_password'
+    EMAIL_RECEIVER = 'receiver_email@gmail.com'
+
+    reasons = ["Expired", "Invalid"]
+    overload_reason = random.choice(reasons)
+
+    subject = f"⚠️ Alert: {prediction_label} - {overload_reason}"
+    body = f"""
+Alert Triggered!
+
+Prediction: {prediction_label}
+Reason: {overload_reason}
+"""
+
+    msg = EmailMessage()
+    msg['Subject'] = subject
+    msg['From'] = EMAIL_ADDRESS
+    msg['To'] = EMAIL_RECEIVER
+    msg.set_content(body)
+
+    try:
+        with smtplib.SMTP_SSL('smtp.gmail.com', 465) as smtp:
+            smtp.login(EMAIL_ADDRESS, EMAIL_PASSWORD)
+            smtp.send_message(msg)
+            print("Email sent successfully")
+    except Exception as e:
+        print("Email failed:", e)
+
+# ---------- AUTH ----------
+@app.route("/", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM users WHERE username=? AND password=?",
+                    (request.form["username"], request.form["password"]))
+        user = cur.fetchone()
+        conn.close()
+
+        if user:
+            session["user_id"] = user["id"]
+            session["role"] = user["role"]
+            return redirect("/admin" if user["role"] == "admin" else "/user")
+
+        flash("Invalid login")
+    return render_template("login.html")
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        try:
+            conn = get_db()
+            cur = conn.cursor()
+            cur.execute("INSERT INTO users(username,password,role) VALUES(?,?,?)",
+                        (request.form["username"], request.form["password"], request.form["role"]))
+            conn.commit()
+            conn.close()
+            return redirect("/")
+        except:
+            flash("User already exists")
+    return render_template("register.html")
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect("/")
+
+# ---------- ADMIN ----------
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    if session.get("role") != "admin":
+        return redirect("/")
+
+    if request.method == "POST":
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("""
+        INSERT INTO documents(user_id,doc_type,holder_name,card_number,issue_date,expiry_date,cvv,extra_details)
+        VALUES(?,?,?,?,?,?,?,?)
+        """, (
+            request.form["user_id"],
+            request.form["doc_type"],
+            request.form["holder_name"],
+            request.form.get("card_number"),
+            request.form["issue_date"],
+            request.form["expiry_date"],
+            request.form.get("cvv"),
+            request.form.get("extra_details")
+        ))
+        conn.commit()
+        conn.close()
+        flash("Document saved")
+
+    return render_template("admin_dashboard.html")
+
+# ---------- USER ----------
+@app.route("/user", methods=["GET", "POST"])
+def user():
+    if session.get("role") != "user":
+        return redirect("/")
+
+    status = None
+
+    if request.method == "POST":
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM documents WHERE user_id=? AND doc_type=?",
+                    (session["user_id"], request.form["doc_type"]))
+        doc = cur.fetchone()
+        conn.close()
+
+        if doc:
+            # Check expiry
+            is_expired = int(datetime.today() > datetime.strptime(doc["expiry_date"], "%Y-%m-%d"))
+
+            # ML prediction
+            prediction = model.predict([[is_expired]])[0]
+
+            if prediction == 1:
+                status = "❌ Document Expired (ML Detected)"
+                send_alert_email("Document Expired")
+            else:
+                status = "✅ Document Valid (ML Verified)"
+        else:
+            status = "⚠️ Document Not Found"
+
+    return render_template("user_dashboard.html", status=status)
+
+# ---------- RUN ----------
+if __name__ == "__main__":
+    app.run(debug=True)
